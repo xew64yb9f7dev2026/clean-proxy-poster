@@ -1,8 +1,7 @@
 name: hourly-clean-proxy-post
 on:
   schedule:
-    - cron: "18 * * * *"
-    - cron: "48 * * * *"  # backup: GitHub often delays/drops schedule runs; main.py skips if a post went out <50min ago
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 permissions:
   contents: read

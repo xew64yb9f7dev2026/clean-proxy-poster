@@ -138,13 +138,13 @@ async def main():
         print("SESSION_NOT_AUTHORIZED", flush=True)
         return 3
     # Guard: backup cron may fire close to main cron; skip if an hourly post
-    # went out in the last 50 minutes (FORCE_POST=1 overrides).
+    # went out in the last 12 minutes (FORCE_POST=1 overrides).
     if os.environ.get("FORCE_POST") != "1":
         try:
             async for m in client.iter_messages(CHANNEL, limit=10):
                 if m.message and "可用梯子 + 代理" in m.message:
                     age = (datetime.now(timezone.utc) - m.date).total_seconds()
-                    if age < 50 * 60:
+                    if age < 12 * 60:
                         print(f"RECENT_POST_{int(age)}s_SKIP", flush=True)
                         await client.disconnect()
                         return 0
@@ -187,7 +187,7 @@ async def main():
     print("LADDER_OK", len(ladder), flush=True)
     now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
     lines = [f"✅ 可用梯子 + 代理｜{now} 更新", "",
-             "每小时一条：一条代理 + 一条梯子。只发实测能连的，无广告。", "",
+             "每15分钟一条：一条代理 + 一条梯子。只发实测能连的，无广告。", "",
              "📡 TG 代理（MTProto，点链接启用）",
              f"1. [{best['server']}:{best['port']}]({best['link']})"]
     if ladder:

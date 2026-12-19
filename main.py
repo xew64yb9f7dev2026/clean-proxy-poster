@@ -104,7 +104,7 @@ async def main():
         await client.disconnect()
         return 2
     best = ok[0]
-    ladder = await get_usable_nodes_github(keep=1)
+    ladder, _total, _tested = await get_usable_nodes_github(keep=1)
     print("LADDER_OK", len(ladder), flush=True)
     now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
     lines = [f"✅ 可用梯子 + 代理｜{now} 更新", "",

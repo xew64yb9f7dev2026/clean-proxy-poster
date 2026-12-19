@@ -108,13 +108,13 @@ async def main():
     print("LADDER_OK", len(ladder), flush=True)
     now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
     lines = [f"✅ 可用梯子 + 代理｜{now} 更新", "",
-             "🔌 MTProto 代理（点开即连，只代理 Telegram）",
-             best["link"]]
+             "每小时一条：一条代理 + 一条梯子。只发实测能连的，无广告。", "",
+             "📡 TG 代理（MTProto，点链接启用）",
+             f"1. [{best['server']}:{best['port']}]({best['link']})"]
     if ladder:
-        n = ladder[0]
-        lines += ["", "🪜 梯子节点（复制导入 v2rayNG / Clash / sing-box）",
-                  f"`{n['link']}`"]
-    lines += ["", "每小时更新一条，实测能连才发。免费节点只适合临时用，别登录重要账号。"]
+        lines += ["", "🪜 梯子节点（复制到 Clash / sing-box / v2rayNG / 小火箭）", "```",
+                  ladder[0]["link"], "```"]
+    lines += ["", "MTProto 只代理 Telegram；梯子节点可代理全部流量。免费节点多人共享，别登录重要账号。不要下载来路不明的 APK，不要向陌生人付 USDT。"]
     text = "\n".join(lines)
     if os.environ.get("DRY_RUN") == "1":
         print("DRY_RUN_OK proxy=1 ladder=", len(ladder), flush=True)

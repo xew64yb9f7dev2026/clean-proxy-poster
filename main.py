@@ -114,7 +114,8 @@ async def main():
     if ladder:
         lines += ["", "🪜 梯子节点（复制到 Clash / sing-box / v2rayNG / 小火箭）", "```",
                   ladder[0]["link"], "```"]
-    lines += ["", "MTProto 只代理 Telegram；梯子节点可代理全部流量。免费节点多人共享，别登录重要账号。不要下载来路不明的 APK，不要向陌生人付 USDT。"]
+    lines += ["", "MTProto 只代理 Telegram；梯子节点可代理全部流量。免费节点多人共享，别登录重要账号。不要下载来路不明的 APK，不要向陌生人付 USDT。", "",
+             "#梯子 #代理 #MTProto #免费节点 #科学上网 #Clash #singbox #v2rayNG"]
     text = "\n".join(lines)
     if os.environ.get("DRY_RUN") == "1":
         print("DRY_RUN_OK proxy=1 ladder=", len(ladder), flush=True)

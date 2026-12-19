@@ -274,3 +274,96 @@ def test_node_real(link, timeout=12):
         except Exception: proc.kill()
         fwd.close()
         cfg_path.unlink(missing_ok=True)
+
+import ssl as _ssl, struct as _struct
+def socks_connect(port, host, timeout=15):
+    s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+    s.settimeout(timeout)
+    s.sendall(b"\x05\x01\x00")
+    if s.recv(2) != b"\x05\x00":
+        raise ConnectionError("socks greeting failed")
+    hb = host.encode()
+    s.sendall(b"\x05\x01\x00\x03" + bytes([len(hb)]) + hb + _struct.pack(">H", 443))
+    resp = s.recv(10)
+    if len(resp) < 2 or resp[1] != 0:
+        raise ConnectionError("socks connect failed")
+    ctx = _ssl.create_default_context()
+    return ctx.wrap_socket(s, server_hostname=host)
+
+
+def speed_test_node(link):
+    """Return dict(latency_ms, mbps) or None if node cannot proxy."""
+    try:
+        outbound = node_to_outbound(link)
+    except Exception:
+        return None
+    fwd = _Forwarder(outbound["server"], outbound["server_port"])
+    outbound["server"] = "127.0.0.1"
+    outbound["server_port"] = fwd.start()
+    port = _free_port()
+    config = {"log": {"level": "error"},
+              "inbounds": [{"type": "socks", "tag": "in", "listen": "127.0.0.1",
+                            "listen_port": port}],
+              "outbounds": [outbound], "route": {"final": "node"}}
+    cfg = Path(f"/tmp/speedbot_{port}.json")
+    cfg.write_text(json.dumps(config)); cfg.chmod(0o600)
+    proc = subprocess.Popen([str(SING_BOX), "run", "-c", str(cfg)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                break
+            except OSError:
+                if proc.poll() is not None:
+                    return None
+                time.sleep(0.2)
+        # latency: TLS + generate_204 through node
+        t0 = time.time()
+        ss = socks_connect(port, "www.gstatic.com")
+        ss.sendall(b"GET /generate_204 HTTP/1.1\r\nHost: www.gstatic.com\r\nConnection: close\r\n\r\n")
+        data = ss.recv(200)
+        ss.close()
+        if b"204" not in data.split(b"\r\n")[0]:
+            return None
+        latency = round((time.time() - t0) * 1000)
+        # download speed: 10MB from Cloudflare speed test through node
+        mbps = None
+        try:
+            ss = socks_connect(port, "speed.cloudflare.com", timeout=30)
+            ss.sendall(b"GET /__down?bytes=10000000 HTTP/1.1\r\nHost: speed.cloudflare.com\r\nConnection: close\r\n\r\n")
+            total, t1, header_done = 0, None, False
+            buf = b""
+            while True:
+                chunk = ss.recv(65536)
+                if not chunk:
+                    break
+                if not header_done:
+                    buf += chunk
+                    if b"\r\n\r\n" in buf:
+                        header_done = True
+                        total += len(buf.split(b"\r\n\r\n", 1)[1])
+                        t1 = time.time()
+                    continue
+                total += len(chunk)
+                if time.time() - t1 > 20:
+                    break
+            ss.close()
+            if t1 and total > 100000:
+                mbps = round(total * 8 / (time.time() - t1) / 1e6, 1)
+        except Exception:
+            pass
+        return {"latency_ms": latency, "mbps": mbps}
+    except Exception:
+        return None
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except Exception:
+            proc.kill()
+        fwd.close()
+        cfg.unlink(missing_ok=True)
+
+

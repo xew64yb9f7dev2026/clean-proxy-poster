@@ -79,6 +79,48 @@ def test_proxies(candidates):
     return ok
 
 
+async def bot_comment(client, post_id, best, ladder):
+    import urllib.request
+    token = os.environ.get("BOT_TOKEN", "")
+    if not token:
+        print("NO_BOT_TOKEN", flush=True)
+        return
+    # ladder real speed
+    ladder_line = "🪜 梯子：本条无梯子节点"
+    if ladder:
+        from node_test import speed_test_node
+        loop = asyncio.get_running_loop()
+        r = await loop.run_in_executor(None, speed_test_node, ladder[0]["link"])
+        if r:
+            speed = f"{r['mbps']} Mbps" if r.get("mbps") else "测速失败"
+            ladder_line = f"🪜 梯子延迟 {r['latency_ms']}ms｜下载 {speed}"
+        else:
+            ladder_line = "🪜 梯子复测连不上，可能已失效，谨慎使用"
+    proxy_line = f"📡 TG 代理延迟 {best.get('latency_ms', '?')}ms（真连 Telegram 实测）"
+    comment = f"🤖 自动测速\n{proxy_line}\n{ladder_line}\n\n自己测节点：@CleanProxySpeedBot"
+    # find auto-forwarded post in discussion group
+    group = await client.get_entity("CleanProxyChat")
+    target = None
+    for _ in range(12):
+        async for m in client.iter_messages(group, limit=10):
+            fwd = m.fwd_from
+            if fwd and getattr(fwd, "channel_post", None) == post_id:
+                target = m.id
+                break
+        if target:
+            break
+        await asyncio.sleep(5)
+    if not target:
+        print("DISCUSSION_POST_NOT_FOUND", flush=True)
+        return
+    payload = json.dumps({"chat_id": -1005633667487, "text": comment,
+                          "reply_to_message_id": target}).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage",
+                                 data=payload, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        print("BOT_COMMENTED", resp.status, flush=True)
+
+
 async def main():
     api_id = int(os.environ["TG_API_ID"])
     api_hash = os.environ["TG_API_HASH"]
@@ -146,6 +188,11 @@ async def main():
         return 0
     msg = await client.send_message(CHANNEL, text, link_preview=False)
     print("POSTED", msg.id, flush=True)
+    # Bot comments speed results under the post in the discussion group
+    try:
+        await bot_comment(client, msg.id, best, ladder)
+    except Exception as e:
+        print("BOT_COMMENT_FAIL", type(e).__name__, e, flush=True)
     await client.disconnect()
     return 0
 

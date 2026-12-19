@@ -15,6 +15,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 sys.path.insert(0, str(Path(__file__).parent))
 from telethon import TelegramClient
+from telethon.sessions import StringSession
 from ladder import get_usable_nodes_github
 
 CHANNEL = "CleanProxyShare"
@@ -88,7 +89,8 @@ async def main():
         proxy = ("http", pu.hostname, pu.port, True,
                  unquote(pu.username) if pu.username else None,
                  unquote(pu.password) if pu.password else None)
-    client = TelegramClient(str(BASE / "telegram_session"), api_id, api_hash, proxy=proxy)
+    session = StringSession(os.environ["TG_SESSION_STRING"]) if os.environ.get("TG_SESSION_STRING") else str(BASE / "telegram_session")
+    client = TelegramClient(session, api_id, api_hash, proxy=proxy)
     await client.connect()
     if not await client.is_user_authorized():
         print("SESSION_NOT_AUTHORIZED", flush=True)

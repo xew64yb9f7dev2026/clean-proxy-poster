@@ -26,12 +26,9 @@ jobs:
           curl -fsSL -o sing-box.tar.gz https://github.com/SagerNet/sing-box/releases/download/v1.14.10/sing-box-1.14.10-linux-amd64.tar.gz
           mkdir -p sing-box && tar -xzf sing-box.tar.gz -C sing-box --strip-components=1
           cd mtproxy-batch && go mod tidy && go build -o mtproxy-batch .
-      - name: Restore Telegram session
-        env:
-          TG_SESSION_B64: ${{ secrets.TG_SESSION_B64 }}
-        run: echo "$TG_SESSION_B64" | base64 -d > telegram_session.session
       - name: Test and post one proxy + one ladder
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
         run: python main.py

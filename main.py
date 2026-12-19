@@ -137,6 +137,20 @@ async def main():
     if not await client.is_user_authorized():
         print("SESSION_NOT_AUTHORIZED", flush=True)
         return 3
+    # Guard: backup cron may fire close to main cron; skip if an hourly post
+    # went out in the last 50 minutes (FORCE_POST=1 overrides).
+    if os.environ.get("FORCE_POST") != "1":
+        try:
+            async for m in client.iter_messages(CHANNEL, limit=10):
+                if m.message and "可用梯子 + 代理" in m.message:
+                    age = (datetime.now(timezone.utc) - m.date).total_seconds()
+                    if age < 50 * 60:
+                        print(f"RECENT_POST_{int(age)}s_SKIP", flush=True)
+                        await client.disconnect()
+                        return 0
+                    break
+        except Exception as e:
+            print("GUARD_FAIL", type(e).__name__, flush=True)
     # Dedupe within a day: skip proxies/ladders already posted in last 24h
     used_proxies, used_ladders = set(), set()
     try:

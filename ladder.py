@@ -94,16 +94,32 @@ if __name__ == "__main__":
     out = Path.home()/"workspace/telegram-channel/ladder_ok.json"
     out.write_text(json.dumps(ok, ensure_ascii=False, indent=2)); out.chmod(0o600)
 
+SOURCES = [
+    "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt",
+    "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/sub_merge.txt",
+    "https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/server.txt",
+]
+
 def extract_github_top():
-    import urllib.request
-    url = "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    text = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
-    nodes = []
-    for link in NODE_RE.findall(text):
-        n = parse_node(link)
-        if n:
-            nodes.append(n)
+    import random, urllib.request
+    nodes, seen = [], set()
+    for url in SOURCES:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            text = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+        except Exception as e:
+            print("SOURCE_FAIL", url, type(e).__name__, flush=True)
+            continue
+        count = 0
+        for link in NODE_RE.findall(text):
+            if link in seen:
+                continue
+            seen.add(link)
+            n = parse_node(link)
+            if n:
+                nodes.append(n); count += 1
+        print("SOURCE_OK", url.split("/")[3], count, flush=True)
+    random.shuffle(nodes)
     return nodes
 
 async def get_usable_nodes_github(max_test=12, keep=5, exclude=None):

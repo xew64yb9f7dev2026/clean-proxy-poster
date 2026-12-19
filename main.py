@@ -95,7 +95,30 @@ async def main():
     if not await client.is_user_authorized():
         print("SESSION_NOT_AUTHORIZED", flush=True)
         return 3
+    # Dedupe within a day: skip proxies/ladders already posted in last 24h
+    used_proxies, used_ladders = set(), set()
+    try:
+        from ladder import NODE_RE
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        async for m in client.iter_messages(CHANNEL, limit=60):
+            if m.date and m.date < cutoff:
+                break
+            for e in (m.entities or []):
+                url = getattr(e, "url", None)
+                if url and "/proxy?" in url:
+                    pp = parse_proxy_link(unquote(url))
+                    if pp:
+                        used_proxies.add((pp["server"], pp["port"]))
+            for link in NODE_RE.findall(m.message or ""):
+                used_ladders.add(link)
+                u = urlparse(link)
+                if u.hostname and u.port:
+                    used_ladders.add((u.hostname, u.port))
+    except Exception as e:
+        print("DEDUPE_READ_FAIL", type(e).__name__, flush=True)
+    print("USED_24H proxies", len(used_proxies), "ladders", len(used_ladders), flush=True)
     candidates = await extract_candidates(client)
+    candidates = [c for c in candidates if (c["server"], c["port"]) not in used_proxies]
     print("TOTAL_CANDIDATES", len(candidates), flush=True)
     ok = test_proxies(candidates)
     print("OK_PROXIES", len(ok), flush=True)
@@ -104,7 +127,7 @@ async def main():
         await client.disconnect()
         return 2
     best = ok[0]
-    ladder, _total, _tested = await get_usable_nodes_github(keep=1)
+    ladder, _total, _tested = await get_usable_nodes_github(keep=1, max_test=20, exclude=used_ladders)
     print("LADDER_OK", len(ladder), flush=True)
     now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
     lines = [f"✅ 可用梯子 + 代理｜{now} 更新", "",

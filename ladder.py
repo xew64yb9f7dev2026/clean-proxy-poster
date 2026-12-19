@@ -72,6 +72,7 @@ async def get_usable_nodes(max_test=24, keep=5):
     for n in nodes:
         k = (n["server"], n["port"])
         if k in seen: continue
+        if exclude and (k in exclude or n["link"] in exclude): continue
         seen.add(k); cand.append(n)
         if len(cand) >= max_test: break
     loop = asyncio.get_running_loop()
@@ -105,13 +106,14 @@ def extract_github_top():
             nodes.append(n)
     return nodes
 
-async def get_usable_nodes_github(max_test=12, keep=5):
+async def get_usable_nodes_github(max_test=12, keep=5, exclude=None):
     loop = asyncio.get_running_loop()
     nodes = await loop.run_in_executor(None, extract_github_top)
     seen, cand = set(), []
     for n in nodes:
         k = (n["server"], n["port"])
         if k in seen: continue
+        if exclude and (k in exclude or n["link"] in exclude): continue
         seen.add(k); cand.append(n)
         if len(cand) >= max_test: break
     # Real protocol test via sing-box: node must actually proxy traffic.
